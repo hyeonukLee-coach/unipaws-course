@@ -533,8 +533,9 @@ function levelState(cat) {
   let open = true;
   return lvls.map((l) => {
     const cnt = l.moves.filter((m) => isDone(m.id)).length, all = cnt === l.moves.length;
-    const st = { ...l, cnt, all, open };
-    open = open && all;
+    // Lv.0(시작 전 영상)은 권장일 뿐 잠그지 않는다. Lv.1은 처음부터 열리고, Lv.2부터는 바로 앞 레벨을 다 하면 열린다.
+    const st = { ...l, cnt, all, open: l.n === 0 ? true : open };
+    if (l.n !== 0) open = open && all;
     return st;
   });
 }
@@ -658,13 +659,13 @@ function renderHome() {
   $$(".big").forEach((b) => {
     const cat = b.dataset.cat, ms = movesOf(cat), st = levelState(cat);
     const cnt = ms.filter((m) => isDone(m.id)).length;
-    const cur = st.find((l) => l.open && !l.all);
+    const cur = st.find((l) => l.n >= 1 && l.open && !l.all);
     const now = b.querySelector("[data-now]");
     // 아직 하나도 안 했으면 Start!, 시작했으면 지금 레벨, 다 끝나면 완료!
     now.classList.toggle("start", cnt === 0);
     now.querySelector("small").textContent = cnt === 0 ? "지금 시작해요" : cur ? "지금 레벨" : "모든 레벨";
     now.querySelector("b").textContent = cnt === 0 ? "Start!" : cur ? LV_NAME[cur.n] : "완료!";
-    b.querySelector("[data-sub]").textContent = `Lv.0~5 · 동작 ${ms.length}개`;
+    b.querySelector("[data-sub]").textContent = `Lv.1~5 · 동작 ${ms.length}개`;
     // 진행도 막대 = 지금 레벨 안에서 얼마나 했는지
     const lc = cur ? cur.cnt : 1, lt = cur ? cur.moves.length : 1;
     b.querySelector("[data-txt]").textContent = cur ? `${LV_NAME[cur.n]} 진행도 ${lc} / ${lt}` : "모든 동작 완료!";
@@ -692,8 +693,9 @@ function renderCat(cat) {
     const sec = document.createElement("section");
     sec.className = "lv" + (l.open ? "" : " locked") + (l.all ? " cleared" : "");
     sec.innerHTML = `<div class="lv-head"><span class="lv-badge"></span><span class="lv-title"></span><span class="lv-count"></span></div>`;
-    $(".lv-badge", sec).textContent = LV_NAME[l.n];
-    $(".lv-title", sec).textContent = l.n === 0 ? "시작 전 기초" : (l.all ? "완료!" : l.open ? "진행 중" : "잠겨 있어요");
+    if (l.n === 0) { sec.classList.add("intro"); $(".lv-badge", sec).remove(); }
+    else $(".lv-badge", sec).textContent = LV_NAME[l.n];
+    $(".lv-title", sec).textContent = l.n === 0 ? "시작에 앞서 시청해주세요!" : (l.all ? "완료!" : l.open ? "진행 중" : "잠겨 있어요");
     $(".lv-count", sec).textContent = `${l.cnt} / ${l.moves.length}`;
     if (!l.open) {
       const note = document.createElement("p");
@@ -788,7 +790,7 @@ function renderMove(cat, id) {
   // 이름·태그
   const meta = $("#mv-meta"); meta.textContent = "";
   const tag = (t, cls) => { const s = document.createElement("span"); s.className = "tag " + (cls || ""); s.textContent = t; meta.appendChild(s); };
-  tag(LV_NAME[m.level], "lvtag"); tag(m.card === "공통 기초" ? "공통 기초" : CATS[cat].title);
+  tag(m.level === 0 ? "시작에 앞서 시청" : LV_NAME[m.level], "lvtag"); tag(m.card === "공통 기초" ? "공통 기초" : CATS[cat].title);
   if (isDone(id)) tag("학습 완료", "ok");
   $("#mv-name").textContent = ko; $("#mv-en").textContent = en;
   // 펼치기 막대
